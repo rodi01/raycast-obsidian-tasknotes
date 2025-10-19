@@ -7,10 +7,11 @@ import {
   getPreferenceValues,
   closeMainWindow,
   PopToRootType,
-  Icon,
-  Color,
 } from "@raycast/api";
+import { upperFirst, startCase } from "lodash";
 import { useForm, FormValidation } from "@raycast/utils";
+import { getApiUrl, API_ENDPOINTS } from "./utils/api";
+import { getPriorityIcon, getStatusIcon } from "./utils/helpers";
 
 type Values = {
   taskTitle: string;
@@ -104,7 +105,7 @@ export default function Command() {
       }
 
       try {
-        const res = await fetch(`http://localhost:${port}/api/tasks`, {
+        const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -142,37 +143,23 @@ export default function Command() {
         </ActionPanel>
       }
     >
-      <Form.Description text="Create a new Task." />
       <Form.TextField id="taskTitle" title="Title" placeholder="New task title" defaultValue="" />
 
       <Form.Dropdown id="priority" title="Priority" defaultValue="normal">
-        <Form.Dropdown.Item value="high" title="High" icon={{ source: Icon.CircleFilled, tintColor: Color.Red }} />
-        <Form.Dropdown.Item
-          value="normal"
-          title="Normal"
-          icon={{ source: Icon.CircleFilled, tintColor: Color.Yellow }}
-        />
-        <Form.Dropdown.Item value="low" title="Low" icon={{ source: Icon.CircleFilled, tintColor: Color.Green }} />
-        <Form.Dropdown.Item
-          value="none"
-          title="None"
-          icon={{ source: Icon.CircleFilled, tintColor: Color.SecondaryText }}
-        />
+        {(["none", "high", "normal", "low"] as const).map((priority) => (
+          <Form.Dropdown.Item
+            key={priority}
+            value={priority}
+            title={upperFirst(priority)}
+            icon={getPriorityIcon(priority)}
+          />
+        ))}
       </Form.Dropdown>
 
       <Form.Dropdown id="status" title="Status" defaultValue="open">
-        <Form.Dropdown.Item value="none" title="None" icon={{ source: Icon.Circle, tintColor: Color.SecondaryText }} />
-        <Form.Dropdown.Item value="open" title="Open" icon={{ source: Icon.Circle, tintColor: Color.PrimaryText }} />
-        <Form.Dropdown.Item
-          value="in-progress"
-          title="In Progress"
-          icon={{ source: Icon.CircleProgress, tintColor: Color.Blue }}
-        />
-        <Form.Dropdown.Item
-          value="done"
-          title="Done"
-          icon={{ source: Icon.CircleProgress100, tintColor: Color.Green }}
-        />
+        {(["none", "open", "in-progress", "done"] as const).map((status) => (
+          <Form.Dropdown.Item key={status} value={status} title={startCase(status)} icon={getStatusIcon(status)} />
+        ))}
       </Form.Dropdown>
 
       <Form.DatePicker id="due" title="Due date and time" />

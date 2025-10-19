@@ -51,11 +51,21 @@
           "placeholder": "Buy groceries tomorrow at 3pm @home #errands high priority"
         }
       ]
+    },
+    {
+      "name": "tasknotes-my-tasks",
+      "title": "My TaskNotes",
+      "description": "List and manage your TaskNotes tasks",
+      "mode": "view"
     }
   ],
   "dependencies": {
+    "@date-fns/utc": "^2.1.1",
     "@raycast/api": "^1.103.3",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/utils": "^1.17.0",
+    "@types/lodash": "^4.17.20",
+    "date-fns": "^4.1.0",
+    "lodash": "^4.17.21"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",

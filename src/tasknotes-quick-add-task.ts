@@ -1,4 +1,5 @@
 import { showToast, Toast, LaunchProps, getPreferenceValues } from "@raycast/api";
+import { getApiUrl, API_ENDPOINTS } from "./utils/api";
 
 export default async function Command(props: LaunchProps) {
   const task = props.arguments?.task?.trim();
@@ -14,7 +15,7 @@ export default async function Command(props: LaunchProps) {
   const locale = preferences.defaultLocale || "en";
   const port = preferences.port || "8080";
   try {
-    const res = await fetch(`http://localhost:${port}/api/nlp/create`, {
+    const res = await fetch(getApiUrl(port, API_ENDPOINTS.nlpCreate), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: task, locale }),

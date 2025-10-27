@@ -2,19 +2,21 @@ import { List, showToast, Toast, getPreferenceValues, Icon } from "@raycast/api"
 import { useEffect, useState } from "react";
 import { Task, ApiResponse } from "./models/types";
 import { TaskListItem } from "./components/TaskListItem";
-import { getApiUrl, API_ENDPOINTS } from "./utils/api";
+import { getApiUrl, API_ENDPOINTS, getFetchOptions } from "./utils/api";
 import { isBefore } from "date-fns";
-import { isOverdue, isToday, isTomorrow, getTodayInLocalTime } from "./utils/dateUtils";
+import { isOverdue, isToday, isTomorrow, getTodayInLocalTime, isThisWeek } from "./utils/dateUtils";
 
 interface Preferences {
   port: string;
+  AuthToken?: string;
 }
 
 export default function Command() {
-  const { port } = getPreferenceValues<Preferences>();
+  const { port, AuthToken } = getPreferenceValues<Preferences>();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error>();
+  const [searchText, setSearchText] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -22,7 +24,7 @@ export default function Command() {
     async function fetchTasks() {
       try {
         setIsLoading(true);
-        const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks));
+        const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks), getFetchOptions("GET", undefined, AuthToken));
         if (!res.ok) {
           throw new Error(`${res.status} ${res.statusText}`);
         }
@@ -59,36 +61,83 @@ export default function Command() {
     };
   }, [port]);
 
+  // Filter tasks based on search text
+  const filterTasks = (tasks: Task[], searchText: string) => {
+    if (!searchText.trim()) return tasks;
+    const lowerSearch = searchText.toLowerCase();
+    return tasks.filter(
+      (task) =>
+        task.title.toLowerCase().includes(lowerSearch) ||
+        task.tags.some((tag) => tag.toLowerCase().includes(lowerSearch)) ||
+        task.contexts.some((context) => context.toLowerCase().includes(lowerSearch)) ||
+        task.projects.some((project) => project.toLowerCase().includes(lowerSearch)) ||
+        (task.priority && task.priority.toLowerCase().includes(lowerSearch)),
+    );
+  };
+
   // Group tasks by status and due date
   const groupTasks = (tasks: Task[]) => {
+    const sortByDueDate = (taskList: Task[]) => {
+      return taskList.sort((a, b) => {
+        if (!a.due && !b.due) return 0;
+        if (!a.due) return 1; // Tasks without due date go to end
+        if (!b.due) return -1;
+        return new Date(a.due).getTime() - new Date(b.due).getTime();
+      });
+    };
+
+    // Filter tasks first, then group them
+    const filteredTasks = filterTasks(tasks, searchText);
+
     return {
-      overdue: tasks.filter((task) => {
-        if (task.status === "done") return false;
-        if (!task.due) return false;
-        return isOverdue(task.due);
-      }),
-      today: tasks.filter((task) => {
-        if (task.status === "done") return false;
-        if (!task.due) return false;
-        return isToday(task.due);
-      }),
-      tomorrow: tasks.filter((task) => {
-        if (task.status === "done") return false;
-        if (!task.due) return false;
-        return isTomorrow(task.due);
-      }),
-      remaining: tasks.filter((task) => {
-        if (task.status === "done") return false;
-        if (!task.due) return true;
-        return !isToday(task.due) && !isTomorrow(task.due) && isBefore(getTodayInLocalTime(), task.due);
-      }),
-      completed: tasks.filter((task) => task.status === "done").slice(0, 5), // Show only last 5 completed tasks
+      overdue: sortByDueDate(
+        filteredTasks.filter((task) => {
+          if (task.status === "done") return false;
+          if (!task.due) return false;
+          return isOverdue(task.due);
+        }),
+      ),
+      today: sortByDueDate(
+        filteredTasks.filter((task) => {
+          if (task.status === "done") return false;
+          if (!task.due) return false;
+          return isToday(task.due) && !isOverdue(task.due);
+        }),
+      ),
+      tomorrow: sortByDueDate(
+        filteredTasks.filter((task) => {
+          if (task.status === "done") return false;
+          if (!task.due) return false;
+          return isTomorrow(task.due);
+        }),
+      ),
+      thisWeek: sortByDueDate(
+        filteredTasks.filter((task) => {
+          if (task.status === "done") return false;
+          if (!task.due) return false;
+          return isThisWeek(task.due);
+        }),
+      ),
+      remaining: sortByDueDate(
+        filteredTasks.filter((task) => {
+          if (task.status === "done") return false;
+          if (!task.due) return true;
+          return (
+            !isToday(task.due) &&
+            !isTomorrow(task.due) &&
+            !isThisWeek(task.due) &&
+            !isOverdue(task.due) &&
+            isBefore(getTodayInLocalTime(), task.due)
+          );
+        }),
+      ),
+      completed: filteredTasks.filter((task) => task.status === "done").slice(0, 5), // Show only last 5 completed tasks
     };
   };
 
   const handleTaskUpdated = async () => {
     try {
-      const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks));
+      const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks), getFetchOptions("GET", undefined, AuthToken));
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
 
       const response = (await res.json()) as ApiResponse;
@@ -112,8 +161,11 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      searchBarPlaceholder="Filter by title, notes or priority..."
+      searchBarPlaceholder="Filter by title, tags, contexts, projects or priority..."
       navigationTitle="My TaskNotes"
+      onSearchTextChange={setSearchText}
+      searchText={searchText}
+      enableFiltering={false}
     >
       {error ? (
         <List.EmptyView
@@ -148,6 +200,14 @@ export default function Command() {
           {grouped.tomorrow.length > 0 && (
             <List.Section title="Tomorrow" subtitle={`${grouped.tomorrow.length} reminders`}>
               {grouped.tomorrow.map((task) => (
+                <TaskListItem key={task.id} task={task} onTaskUpdated={handleTaskUpdated} />
+              ))}
+            </List.Section>
+          )}
+
+          {grouped.thisWeek.length > 0 && (
+            <List.Section title="This Week" subtitle={`${grouped.thisWeek.length} reminders`}>
+              {grouped.thisWeek.map((task) => (
                 <TaskListItem key={task.id} task={task} onTaskUpdated={handleTaskUpdated} />
               ))}
             </List.Section>

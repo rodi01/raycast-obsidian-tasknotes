@@ -39,7 +39,7 @@ export function getStatusIcon(status: Task["status"]) {
     }
 
     if (status === "done") {
-        return { source: Icon.CircleProgress100, tintColor: Color.Green };
+        return { source: Icon.CheckCircle, tintColor: Color.Green };
     }
 
     return { source: Icon.Circle, tintColor: Color.SecondaryText };

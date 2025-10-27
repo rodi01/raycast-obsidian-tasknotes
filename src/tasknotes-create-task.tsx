@@ -10,15 +10,15 @@ import {
 } from "@raycast/api";
 import { upperFirst, startCase } from "lodash";
 import { useForm, FormValidation } from "@raycast/utils";
-import { getApiUrl, API_ENDPOINTS } from "./utils/api";
+import { getApiUrl, API_ENDPOINTS, getFetchOptions } from "./utils/api";
 import { getPriorityIcon, getStatusIcon } from "./utils/helpers";
 
 type Values = {
   taskTitle: string;
   priority?: string;
   status?: string;
-  due?: Date;
-  scheduled?: Date;
+  due?: Date | null;
+  scheduled?: Date | null;
   tags?: string;
   projects?: string;
   contexts?: string;
@@ -27,11 +27,33 @@ type Values = {
 };
 
 export default function Command() {
-  const { handleSubmit } = useForm<Values>({
-    async onSubmit(values) {
-      const preferences = getPreferenceValues<{ port: string }>();
-      const port = preferences.port || "8080";
+  const preferences = getPreferenceValues<{ 
+    port: string;
+    AuthToken?: string;
+    defaultStatus?: string;
+    defaultContexts?: string;
+    defaultTags?: string;
+  }>();
+  const { port, AuthToken, defaultStatus, defaultContexts, defaultTags } = preferences;
 
+  const { itemProps, handleSubmit, setValue, focus } = useForm<Values>({
+    initialValues: {
+      taskTitle: "",
+      priority: "normal",
+      status: defaultStatus || "open",
+      due: null,
+      scheduled: null,
+      tags: defaultTags || "",
+      projects: "",
+      contexts: defaultContexts || "",
+      details: "",
+      timeEstimate: "",
+    } as Values,
+    validation: {
+      taskTitle: FormValidation.Required,
+    },
+    async onSubmit(values) {
+      // build payload
       const title = values.taskTitle?.trim();
       if (!title) {
         await showToast({ style: Toast.Style.Failure, title: "Title required", message: "Please enter a title." });
@@ -46,9 +68,8 @@ export default function Command() {
         return;
       }
 
-      const formatDateOrDateTime = (d?: Date) => {
+      const formatDateOrDateTime = (d?: Date | null) => {
         if (!d) return undefined;
-        // Use Raycast helper to determine if the picked date is a full-day event
         try {
           if (Form.DatePicker.isFullDay(d)) {
             const y = d.getFullYear();
@@ -57,16 +78,14 @@ export default function Command() {
             return `${y}-${m}-${day}`;
           }
         } catch (e) {
-          // If isFullDay is not available for some reason, fall back to checking midnight
-          if (d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0 && d.getMilliseconds() === 0) {
+          if (d && d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0 && d.getMilliseconds() === 0) {
             const y = d.getFullYear();
             const m = String(d.getMonth() + 1).padStart(2, "0");
             const day = String(d.getDate()).padStart(2, "0");
             return `${y}-${m}-${day}`;
           }
         }
-        // Otherwise return full ISO datetime
-        return d.toISOString();
+        return (d as Date).toISOString();
       };
 
       const payload: any = {
@@ -75,8 +94,9 @@ export default function Command() {
 
       if (values.priority) payload.priority = values.priority;
       if (values.status) payload.status = values.status;
-      if (values.due) payload.due = formatDateOrDateTime(values.due as Date);
-      if (values.scheduled) payload.scheduled = formatDateOrDateTime(values.scheduled as Date);
+      if (values.due) payload.due = formatDateOrDateTime(values.due);
+      if (values.scheduled) payload.scheduled = formatDateOrDateTime(values.scheduled);
+
       if (values.tags) {
         const parsed = (values.tags as unknown as string)
           .split(",")
@@ -105,15 +125,24 @@ export default function Command() {
       }
 
       try {
-        const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
+        const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks), getFetchOptions("POST", payload, AuthToken));
 
         if (res.ok) {
-          await closeMainWindow({ popToRootType: PopToRootType.Immediate });
-          await showToast({ style: Toast.Style.Success, title: "Task created" });
+          const text = title;
+          await showToast({ style: Toast.Style.Success, title: "Task created", message: text || undefined });
+
+          // Clear fields and reset to defaults (same pattern used in your reminders example)
+          setValue("taskTitle", "");
+          setValue("priority", "normal");
+          setValue("status", defaultStatus || "open");
+          setValue("due", null);
+          setValue("scheduled", null);
+          setValue("tags", defaultTags || "");
+          setValue("projects", "");
+          setValue("contexts", defaultContexts || "");
+          setValue("details", "");
+          setValue("timeEstimate", "");
+          focus("taskTitle");
         } else {
           const text = await res.text();
           await showToast({
@@ -130,22 +159,32 @@ export default function Command() {
         });
       }
     },
-    validation: {
-      taskTitle: FormValidation.Required,
-    },
   });
 
   return (
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm onSubmit={handleSubmit} />
+          <ActionPanel.Section>
+            {/* Create and New — keep window open, call handleSubmit directly */}
+            <Action.SubmitForm title="Create and New" onSubmit={handleSubmit} />
+            {/* Create Task — close window and then call submit (pattern from your reminder example) */}
+            <Action.SubmitForm
+              title="Create Task"
+              onSubmit={async (values) => {
+                // close first (same order used in the reminder example)
+                await closeMainWindow({ popToRootType: PopToRootType.Immediate });
+                // then run submit so background create still happens
+                await handleSubmit(values as Values);
+              }}
+            />
+          </ActionPanel.Section>
         </ActionPanel>
       }
     >
-      <Form.TextField id="taskTitle" title="Title" placeholder="New task title" defaultValue="" />
+      <Form.TextField {...itemProps.taskTitle} title="Title" placeholder="New task title" />
 
-      <Form.Dropdown id="priority" title="Priority" defaultValue="normal">
+      <Form.Dropdown {...itemProps.priority} title="Priority">
         {(["none", "high", "normal", "low"] as const).map((priority) => (
           <Form.Dropdown.Item
             key={priority}
@@ -156,24 +195,30 @@ export default function Command() {
         ))}
       </Form.Dropdown>
 
-      <Form.Dropdown id="status" title="Status" defaultValue="open">
+      <Form.Dropdown {...itemProps.status} title="Status">
         {(["none", "open", "in-progress", "done"] as const).map((status) => (
           <Form.Dropdown.Item key={status} value={status} title={startCase(status)} icon={getStatusIcon(status)} />
         ))}
       </Form.Dropdown>
 
-      <Form.DatePicker id="due" title="Due date and time" />
-      <Form.DatePicker id="scheduled" title="Scheduled date and time" />
+      <Form.DatePicker {...itemProps.due} title="Due date and time" />
+      <Form.DatePicker {...itemProps.scheduled} title="Scheduled date and time" />
 
-      <Form.TextField id="tags" title="Tags" placeholder="Comma-separated tags (e.g. email, urgent)" />
+      <Form.TextField {...itemProps.tags} title="Tags" placeholder="Comma-separated tags (e.g. email, urgent)" />
+      <Form.TextField
+        {...itemProps.projects}
+        title="Projects"
+        placeholder="Comma-separated projects (e.g. [[Work Project]])"
+      />
+      <Form.TextField
+        {...itemProps.contexts}
+        title="Contexts"
+        placeholder="Comma-separated contexts (e.g. @computer)"
+      />
 
-      <Form.TextField id="projects" title="Projects" placeholder="Comma-separated projects (e.g. [[Work Project]])" />
+      <Form.TextArea {...itemProps.details} title="Details" placeholder="Additional task description" />
 
-      <Form.TextField id="contexts" title="Contexts" placeholder="Comma-separated contexts (e.g. @computer)" />
-
-      <Form.TextArea id="details" title="Details" placeholder="Additional task description" />
-
-      <Form.TextField id="timeEstimate" title="Time estimate (minutes)" placeholder="60" />
+      <Form.TextField {...itemProps.timeEstimate} title="Time estimate (minutes)" placeholder="60" />
 
       <Form.Separator />
     </Form>

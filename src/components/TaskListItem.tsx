@@ -4,12 +4,12 @@ import { Task } from "../models/types";
 import { format, formatDistanceToNow } from "date-fns";
 import { TaskActions } from "./TaskActions";
 
-import { displayDueDate, isFullDay, isOverdue, isToday } from "../utils/dateUtils";
+import { displayDueDate, isFullDay, isOverdue, isToday, isFullDayTask } from "../utils/dateUtils";
 import { getPriorityIcon, getStatusIcon } from "../utils/helpers";
 
 interface TaskListItemProps {
   task: Task;
-  onTaskUpdated: () => void;
+  onTaskUpdated: () => Promise<void>;
 }
 
 export function TaskListItem({ task, onTaskUpdated }: TaskListItemProps) {
@@ -17,6 +17,19 @@ export function TaskListItem({ task, onTaskUpdated }: TaskListItemProps) {
   const keywords = [task.title];
   const accessories: List.Item.Accessory[] = [];
   const overdue = task.due ? isOverdue(task.due) : false;
+
+  // Build subtitle with formatted tags and contexts separated by pipe
+  const subtitleParts: string[] = [];
+
+  if (task.tags.length > 0) {
+    subtitleParts.push(task.tags.map((tag) => `#${tag}`).join(", "));
+  }
+
+  if (task.contexts.length > 0) {
+    subtitleParts.push(task.contexts.map((context) => `${context}`).join(", "));
+  }
+
+  const subtitle = subtitleParts.length > 0 ? subtitleParts.join(" | ") : undefined;
 
   if ((task.priority && task.priority == "high") || task.priority == "low") {
     accessories.push({
@@ -27,16 +40,26 @@ export function TaskListItem({ task, onTaskUpdated }: TaskListItemProps) {
     keywords.push(task.priority);
   }
 
+  if (task.tags.length > 0) {
+    keywords.push(...task.tags);
+  }
+
+  if (task.contexts.length > 0) {
+    keywords.push(...task.contexts);
+  }
+
   if (task.due) {
     const { due } = task;
+    const shouldShowFriendlyDate = isFullDayTask(task.due);
+
     accessories.push({
       icon: { source: Icon.Calendar, tintColor: !isCompleted && overdue ? Color.Red : undefined },
       text: {
-        value: isFullDay(task.due) ? displayDueDate(task.due) : formatDistanceToNow(task.due, { addSuffix: true }),
+        value: shouldShowFriendlyDate ? displayDueDate(task.due) : formatDistanceToNow(task.due, { addSuffix: true }),
         color: !isCompleted && overdue ? Color.Red : undefined,
       },
       tooltip: `Due date: ${
-        isFullDay(task.due) ? displayDueDate(task.due) : format(task.due, "EEEE dd MMMM yyyy 'at' HH:mm")
+        shouldShowFriendlyDate ? displayDueDate(task.due) : format(task.due, "EEEE dd MMMM yyyy 'at' HH:mm")
       }`,
     });
 
@@ -48,7 +71,7 @@ export function TaskListItem({ task, onTaskUpdated }: TaskListItemProps) {
       icon={getStatusIcon(task.status)}
       key={task.id}
       title={task.title}
-      subtitle={task.tags.length > 0 ? task.tags.join(", ") : undefined}
+      subtitle={subtitle}
       accessories={accessories}
       keywords={keywords}
       actions={<TaskActions task={task} onTaskUpdated={onTaskUpdated} />}

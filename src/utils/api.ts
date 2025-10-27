@@ -12,4 +12,19 @@ export const API_ENDPOINTS = {
   toggleStatus: (taskId: string) => `tasks/${encodeURIComponent(taskId)}/toggle-status`,
   deleteTask: (taskId: string) => `tasks/${encodeURIComponent(taskId)}`,
   nlpCreate: "nlp/create",
+  nlpParse: "nlp/parse",
 } as const;
+
+export function getFetchOptions(method: string = "GET", body?: any, authToken?: string) {
+  const headers: Record<string, string> = {};
+  if (method !== "GET" && method !== "HEAD") {
+    headers["Content-Type"] = "application/json";
+  }
+  if (authToken) {
+    headers["Authorization"] = `Bearer ${authToken}`;
+  }
+
+  const opts: any = { method, headers };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  return opts as RequestInit;
+}

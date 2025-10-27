@@ -3,7 +3,7 @@
   "name": "obsidian-tasknotes",
   "title": "Obsidian TaskNotes",
   "description": "Bring TaskNotes task management to Raycast with natural language parsing. Create, view, and manage your Obsidian tasks using everyday language—no complex syntax required.",
-  "icon": "extension-icon.png",
+  "icon": "icon.png",
   "author": "rodrigo_soares",
   "platforms": [
     "macOS",
@@ -29,6 +29,56 @@
       "description": "Locale to use for new tasks (e.g. en, pt, es)",
       "default": "en",
       "required": true
+    },
+    {
+      "name": "AuthToken",
+      "type": "password",
+      "title": "Auth Token",
+      "description": "Optional bearer token to authenticate requests to the TaskNotes API",
+      "default": "",
+      "required": false
+    },
+    {
+      "name": "defaultStatus",
+      "type": "dropdown",
+      "title": "Default Status",
+      "description": "Default status to apply to quick-add tasks",
+      "default": "open",
+      "required": false,
+      "data": [
+        {
+          "title": "None",
+          "value": ""
+        },
+        {
+          "title": "Open",
+          "value": "open"
+        },
+        {
+          "title": "In Progress",
+          "value": "in-progress"
+        },
+        {
+          "title": "Done",
+          "value": "done"
+        }
+      ]
+    },
+    {
+      "name": "defaultContexts",
+      "type": "textfield",
+      "title": "Default Contexts",
+      "description": "Default contexts to add to tasks (comma-separated, e.g. work, home)",
+      "default": "",
+      "required": false
+    },
+    {
+      "name": "defaultTags",
+      "type": "textfield",
+      "title": "Default Tags",
+      "description": "Default tags to add to tasks (comma-separated, e.g. personal, project)",
+      "default": "",
+      "required": false
     }
   ],
   "commands": [

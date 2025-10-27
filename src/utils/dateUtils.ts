@@ -1,9 +1,31 @@
 import { UTCDate } from '@date-fns/utc';
-import { addDays, format, isThisYear, isBefore, formatISO, isSameDay } from "date-fns";
+import { addDays, format, isThisYear, isBefore, formatISO, isSameDay, endOfWeek, startOfWeek, isWithinInterval } from "date-fns";
 
 export function isFullDay(date?: string) {
     if (!date) { return undefined;}
-  return /^\d{4}-\d{2}-\d{2}$/.test(date);
+  
+  // Check if it's a date-only string (YYYY-MM-DD)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return true;
+  }
+  
+  // Check if it's a datetime string but represents midnight (full day)
+  // This covers various midnight formats: T00:00:00, T00:00:00.000Z, T00:00:00+00:00, etc.
+  if (/^\d{4}-\d{2}-\d{2}T00:00:00(\.\d{3})?([Z]|[+-]\d{2}:\d{2})?$/.test(date)) {
+    return true;
+  }
+  
+  // Additional check: if the date object has time as exactly midnight
+  try {
+    const dateObj = new Date(date);
+    if (dateObj.getUTCHours() === 0 && dateObj.getUTCMinutes() === 0 && dateObj.getUTCSeconds() === 0 && dateObj.getUTCMilliseconds() === 0) {
+      return true;
+    }
+  } catch (e) {
+    // Invalid date, fall through to false
+  }
+  
+  return false;
 }
 
 export function getDateString(date: string) {
@@ -29,6 +51,32 @@ export function isTomorrow(date: string) {
   console.log("Today:", today);
   
   return isSameDay(date, addDays(today, 1));
+}
+
+export function isThisWeek(date?: string) {
+  if (!date) return false;
+  
+  // Don't include overdue, today and tomorrow in "this week"
+  if (isOverdue(date) || isToday(date) || isTomorrow(date)) return false;
+  
+  const taskDate = new Date(date);
+  const today = new Date();
+  const weekStart = startOfWeek(today, { weekStartsOn: 1 }); // Start week on Monday
+  const weekEnd = endOfWeek(today, { weekStartsOn: 1 });
+  
+  return isWithinInterval(taskDate, { start: weekStart, end: weekEnd });
+}
+
+export function isFullDayTask(date?: string) {
+  if (!date) return false;
+  
+  const isFullDayDate = isFullDay(date);
+  
+  // Check if it's midnight (likely a full-day task) even if not detected by isFullDay
+  const dateObj = new Date(date);
+  const isMidnight = dateObj.getHours() === 0 && dateObj.getMinutes() === 0 && dateObj.getSeconds() === 0;
+  
+  return isFullDayDate || isMidnight;
 }
 
 export function displayDueDate(date?: string) {

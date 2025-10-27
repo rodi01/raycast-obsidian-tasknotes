@@ -1,35 +1,36 @@
 import { ActionPanel, Action, Icon, Color, showToast, Toast, getPreferenceValues, Form, Alert } from "@raycast/api";
 import { Task } from "../models/types";
-import { getApiUrl, API_ENDPOINTS } from "../utils/api";
+import TaskForm from "./TaskForm";
+import { getApiUrl, API_ENDPOINTS, getFetchOptions } from "../utils/api";
 import { useState } from "react";
 import { confirmAlert } from "@raycast/api";
 
 interface TaskActionsProps {
   task: Task;
-  onTaskUpdated: () => void;
+  onTaskUpdated: () => Promise<void>;
 }
 
 interface Preferences {
   port: string;
+  AuthToken?: string;
 }
 
 export function TaskActions({ task, onTaskUpdated }: TaskActionsProps) {
-  const { port } = getPreferenceValues<Preferences>();
+  const { port, AuthToken } = getPreferenceValues<Preferences>();
   const [isLoading, setIsLoading] = useState(false);
 
   const updateTask = async (updates: Partial<Task>) => {
     setIsLoading(true);
     try {
-      const res = await fetch(getApiUrl(port, API_ENDPOINTS.updateTask(task.id)), {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
-      });
+      const res = await fetch(
+        getApiUrl(port, API_ENDPOINTS.updateTask(task.id)),
+        getFetchOptions("PUT", updates, AuthToken),
+      );
 
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
 
       await showToast({ style: Toast.Style.Success, title: "Task updated" });
-      onTaskUpdated();
+      await onTaskUpdated();
     } catch (error) {
       console.error("Failed to update task:", error);
       await showToast({
@@ -45,14 +46,15 @@ export function TaskActions({ task, onTaskUpdated }: TaskActionsProps) {
   const toggleStatus = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch(getApiUrl(port, API_ENDPOINTS.toggleStatus(task.id)), {
-        method: "POST",
-      });
+      const res = await fetch(
+        getApiUrl(port, API_ENDPOINTS.toggleStatus(task.id)),
+        getFetchOptions("POST", undefined, AuthToken),
+      );
 
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
 
       await showToast({ style: Toast.Style.Success, title: "Task status updated" });
-      onTaskUpdated();
+      await onTaskUpdated();
     } catch (error) {
       console.error("Failed to toggle task status:", error);
       await showToast({
@@ -78,14 +80,15 @@ export function TaskActions({ task, onTaskUpdated }: TaskActionsProps) {
 
     setIsLoading(true);
     try {
-      const res = await fetch(getApiUrl(port, API_ENDPOINTS.deleteTask(task.id)), {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        getApiUrl(port, API_ENDPOINTS.deleteTask(task.id)),
+        getFetchOptions("DELETE", undefined, AuthToken),
+      );
 
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
 
       await showToast({ style: Toast.Style.Success, title: "Task deleted" });
-      onTaskUpdated();
+      await onTaskUpdated();
     } catch (error) {
       console.error("Failed to delete task:", error);
       await showToast({
@@ -109,7 +112,7 @@ export function TaskActions({ task, onTaskUpdated }: TaskActionsProps) {
               title="Mark as In Progress"
               onAction={() => updateTask({ status: "in-progress" })}
             />
-            <Action icon={Icon.Checkmark} title="Mark as Done" onAction={toggleStatus} />
+            <Action icon={Icon.CheckCircle} title="Mark as Done" onAction={toggleStatus} />
           </>
         );
       case "in-progress":
@@ -133,18 +136,62 @@ export function TaskActions({ task, onTaskUpdated }: TaskActionsProps) {
       </ActionPanel.Section>
 
       <ActionPanel.Section>
-        <Action
+        <Action.Push
           icon={Icon.Pencil}
           title="Edit Task"
           shortcut={{ modifiers: ["cmd"], key: "e" }}
-          onAction={() => {
-            // TODO: Implement edit form
-          }}
+          target={
+            <TaskForm
+              initialValues={{
+                taskTitle: task.title,
+                priority: task.priority,
+                status: task.status,
+                due: task.due ? new Date(task.due) : null,
+                scheduled: task.scheduled ? new Date(task.scheduled) : null,
+                tags: task.tags.join(", "),
+                projects: task.projects.join(", "),
+                contexts: task.contexts.join(", "),
+                details: "",
+                timeEstimate: task.timeEstimate?.toString() ?? "",
+              }}
+              submitLabel="Save Changes"
+              popOnSuccess={true}
+              onSubmit={async (values) => {
+                const updates: Record<string, any> = {};
+                if (values.taskTitle !== task.title) updates.title = values.taskTitle;
+                if (values.priority !== task.priority) updates.priority = values.priority as Task["priority"];
+                if (values.status !== task.status) updates.status = values.status as Task["status"];
+                if (values.due) updates.due = values.due.toISOString();
+                if (values.scheduled) updates.scheduled = values.scheduled.toISOString();
+                if (values.tags)
+                  updates.tags = (values.tags as string)
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                if (values.projects)
+                  updates.projects = (values.projects as string)
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                if (values.contexts)
+                  updates.contexts = (values.contexts as string)
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                if (values.details) updates.details = values.details;
+                if (values.timeEstimate)
+                  updates.timeEstimate = parseInt(values.timeEstimate as string, 10) || undefined;
+
+                await updateTask(updates);
+              }}
+              onSuccess={async () => await onTaskUpdated()}
+            />
+          }
         />
         <Action.PickDate
           title="Set Due Date"
           icon={Icon.Calendar}
-          onChange={(date) => updateTask({ due: date?.toISOString() })}
+          onChange={async (date) => await updateTask({ due: date?.toISOString() })}
         />
         <Action
           icon={Icon.Tag}

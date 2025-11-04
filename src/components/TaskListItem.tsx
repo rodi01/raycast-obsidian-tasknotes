@@ -10,9 +10,10 @@ import { getPriorityIcon, getStatusIcon } from "../utils/helpers";
 interface TaskListItemProps {
   task: Task;
   onTaskUpdated: () => Promise<void>;
+  vaultNameFromAPI?: string;
 }
 
-export function TaskListItem({ task, onTaskUpdated }: TaskListItemProps) {
+export function TaskListItem({ task, onTaskUpdated, vaultNameFromAPI }: TaskListItemProps) {
   const isCompleted = task.status === "done";
   const keywords = [task.title];
   const accessories: List.Item.Accessory[] = [];
@@ -74,7 +75,7 @@ export function TaskListItem({ task, onTaskUpdated }: TaskListItemProps) {
       subtitle={subtitle}
       accessories={accessories}
       keywords={keywords}
-      actions={<TaskActions task={task} onTaskUpdated={onTaskUpdated} />}
+      actions={<TaskActions task={task} onTaskUpdated={onTaskUpdated} vaultNameFromAPI={vaultNameFromAPI} />}
     />
   );
 }

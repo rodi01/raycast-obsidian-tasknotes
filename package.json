@@ -65,18 +65,18 @@
       ]
     },
     {
-      "name": "defaultContexts",
+      "name": "defaultTags",
       "type": "textfield",
-      "title": "Default Contexts",
-      "description": "Default contexts to add to tasks (comma-separated, e.g. work, home)",
+      "title": "Default Tags (Optional)",
+      "description": "Default tags to add to tasks (comma-separated, e.g. personal, project)",
       "default": "",
       "required": false
     },
     {
-      "name": "defaultTags",
+      "name": "defaultContexts",
       "type": "textfield",
-      "title": "Default Tags",
-      "description": "Default tags to add to tasks (comma-separated, e.g. personal, project)",
+      "title": "Default Contexts (Optional)",
+      "description": "Default contexts to add to tasks (comma-separated, e.g. work, home)",
       "default": "",
       "required": false
     }
@@ -107,6 +107,12 @@
       "title": "My TaskNotes",
       "description": "List and manage your TaskNotes tasks",
       "mode": "view"
+    },
+    {
+      "name": "tasknotes-menu-bar",
+      "title": "TaskNotes Menu Bar",
+      "description": "Show your TaskNotes tasks in the menu bar for quick access",
+      "mode": "menu-bar"
     }
   ],
   "dependencies": {

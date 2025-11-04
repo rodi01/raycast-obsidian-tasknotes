@@ -27,7 +27,7 @@ type Values = {
 };
 
 export default function Command() {
-  const preferences = getPreferenceValues<{ 
+  const preferences = getPreferenceValues<{
     port: string;
     AuthToken?: string;
     defaultStatus?: string;

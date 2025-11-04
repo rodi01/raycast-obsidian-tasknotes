@@ -17,6 +17,7 @@ export default function Command() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error>();
   const [searchText, setSearchText] = useState("");
+  const [vaultNameFromAPI, setVaultNameFromAPI] = useState<string>("");
 
   useEffect(() => {
     let mounted = true;
@@ -37,6 +38,9 @@ export default function Command() {
         }
         if (mounted) {
           setTasks(response.data.tasks);
+          if (response.data.vault?.name) {
+            setVaultNameFromAPI(response.data.vault.name);
+          }
         }
       } catch (err) {
         if (mounted) {
@@ -184,7 +188,12 @@ export default function Command() {
           {grouped.overdue.length > 0 && (
             <List.Section title="Overdue" subtitle={`${grouped.overdue.length} reminders`}>
               {grouped.overdue.map((task) => (
-                <TaskListItem key={task.id} task={task} onTaskUpdated={handleTaskUpdated} />
+                <TaskListItem
+                  key={task.id}
+                  task={task}
+                  onTaskUpdated={handleTaskUpdated}
+                  vaultNameFromAPI={vaultNameFromAPI}
+                />
               ))}
             </List.Section>
           )}
@@ -192,7 +201,12 @@ export default function Command() {
           {grouped.today.length > 0 && (
             <List.Section title="Today" subtitle={`${grouped.today.length} reminders`}>
               {grouped.today.map((task) => (
-                <TaskListItem key={task.id} task={task} onTaskUpdated={handleTaskUpdated} />
+                <TaskListItem
+                  key={task.id}
+                  task={task}
+                  onTaskUpdated={handleTaskUpdated}
+                  vaultNameFromAPI={vaultNameFromAPI}
+                />
               ))}
             </List.Section>
           )}
@@ -200,7 +214,12 @@ export default function Command() {
           {grouped.tomorrow.length > 0 && (
             <List.Section title="Tomorrow" subtitle={`${grouped.tomorrow.length} reminders`}>
               {grouped.tomorrow.map((task) => (
-                <TaskListItem key={task.id} task={task} onTaskUpdated={handleTaskUpdated} />
+                <TaskListItem
+                  key={task.id}
+                  task={task}
+                  onTaskUpdated={handleTaskUpdated}
+                  vaultNameFromAPI={vaultNameFromAPI}
+                />
               ))}
             </List.Section>
           )}
@@ -208,7 +227,12 @@ export default function Command() {
           {grouped.thisWeek.length > 0 && (
             <List.Section title="This Week" subtitle={`${grouped.thisWeek.length} reminders`}>
               {grouped.thisWeek.map((task) => (
-                <TaskListItem key={task.id} task={task} onTaskUpdated={handleTaskUpdated} />
+                <TaskListItem
+                  key={task.id}
+                  task={task}
+                  onTaskUpdated={handleTaskUpdated}
+                  vaultNameFromAPI={vaultNameFromAPI}
+                />
               ))}
             </List.Section>
           )}
@@ -216,7 +240,12 @@ export default function Command() {
           {grouped.remaining.length > 0 && (
             <List.Section title="Remaining" subtitle={`${grouped.remaining.length} reminders`}>
               {grouped.remaining.map((task) => (
-                <TaskListItem key={task.id} task={task} onTaskUpdated={handleTaskUpdated} />
+                <TaskListItem
+                  key={task.id}
+                  task={task}
+                  onTaskUpdated={handleTaskUpdated}
+                  vaultNameFromAPI={vaultNameFromAPI}
+                />
               ))}
             </List.Section>
           )}
@@ -224,7 +253,12 @@ export default function Command() {
           {grouped.completed.length > 0 && (
             <List.Section title="Completed" subtitle={`${grouped.completed.length} reminders`}>
               {grouped.completed.map((task) => (
-                <TaskListItem key={task.id} task={task} onTaskUpdated={handleTaskUpdated} />
+                <TaskListItem
+                  key={task.id}
+                  task={task}
+                  onTaskUpdated={handleTaskUpdated}
+                  vaultNameFromAPI={vaultNameFromAPI}
+                />
               ))}
             </List.Section>
           )}

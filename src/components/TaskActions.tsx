@@ -8,6 +8,7 @@ import { confirmAlert } from "@raycast/api";
 interface TaskActionsProps {
   task: Task;
   onTaskUpdated: () => Promise<void>;
+  vaultNameFromAPI?: string;
 }
 
 interface Preferences {
@@ -15,9 +16,10 @@ interface Preferences {
   AuthToken?: string;
 }
 
-export function TaskActions({ task, onTaskUpdated }: TaskActionsProps) {
+export function TaskActions({ task, onTaskUpdated, vaultNameFromAPI }: TaskActionsProps) {
   const { port, AuthToken } = getPreferenceValues<Preferences>();
   const [isLoading, setIsLoading] = useState(false);
+  const effectiveVaultName = vaultNameFromAPI || "";
 
   const updateTask = async (updates: Partial<Task>) => {
     setIsLoading(true);
@@ -109,7 +111,7 @@ export function TaskActions({ task, onTaskUpdated }: TaskActionsProps) {
           <>
             <Action
               icon={Icon.CircleProgress}
-              title="Mark as In Progress"
+              title="Mark as in Progress"
               onAction={() => updateTask({ status: "in-progress" })}
             />
             <Action icon={Icon.CheckCircle} title="Mark as Done" onAction={toggleStatus} />
@@ -130,7 +132,7 @@ export function TaskActions({ task, onTaskUpdated }: TaskActionsProps) {
         {statusActions()}
         <Action.OpenInBrowser
           title="Open in Obsidian"
-          url={`obsidian://open?vault=${encodeURIComponent(task.path)}`}
+          url={`obsidian://open?vault=${encodeURIComponent(effectiveVaultName)}&file=${encodeURIComponent(task.path)}`}
           icon={Icon.TextDocument}
         />
       </ActionPanel.Section>
@@ -191,6 +193,7 @@ export function TaskActions({ task, onTaskUpdated }: TaskActionsProps) {
         <Action.PickDate
           title="Set Due Date"
           icon={Icon.Calendar}
+          shortcut={{ modifiers: ["cmd"], key: "d" }}
           onChange={async (date) => await updateTask({ due: date?.toISOString() })}
         />
         <Action

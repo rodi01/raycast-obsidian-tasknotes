@@ -1,9 +1,10 @@
-import { ActionPanel, Action, Icon, Color, showToast, Toast, getPreferenceValues, Form, Alert } from "@raycast/api";
+import { ActionPanel, Action, Icon, Color, showToast, Toast, getPreferenceValues, Form, Alert, confirmAlert } from "@raycast/api";
 import { Task } from "../models/types";
 import TaskForm from "./TaskForm";
+import TagsForm from "./TagsForm";
+import ContextForm from "./ContextForm";
 import { getApiUrl, API_ENDPOINTS, getFetchOptions } from "../utils/api";
 import { useState } from "react";
-import { confirmAlert } from "@raycast/api";
 
 interface TaskActionsProps {
   task: Task;
@@ -196,21 +197,39 @@ export function TaskActions({ task, onTaskUpdated, vaultNameFromAPI }: TaskActio
           shortcut={{ modifiers: ["cmd"], key: "d" }}
           onChange={async (date) => await updateTask({ due: date?.toISOString() })}
         />
-        <Action
+        <Action.Push
           icon={Icon.Tag}
           title="Set Tags"
-          onAction={() => {
-            showToast(Toast.Style.Animated, "Opening tag editor...");
-            // Will implement form popup in next iteration
-          }}
+          target={
+            <TagsForm
+              task={task}
+              onUpdate={async (tags) => {
+                const parsedTags = tags
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                await updateTask({ tags: parsedTags });
+              }}
+              onSuccess={async () => await onTaskUpdated()}
+            />
+          }
         />
-        <Action
+        <Action.Push
           icon={Icon.Person}
           title="Set Context"
-          onAction={() => {
-            showToast(Toast.Style.Animated, "Opening context editor...");
-            // Will implement form popup in next iteration
-          }}
+          target={
+            <ContextForm
+              task={task}
+              onUpdate={async (contexts) => {
+                const parsedContexts = contexts
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                await updateTask({ contexts: parsedContexts });
+              }}
+              onSuccess={async () => await onTaskUpdated()}
+            />
+          }
         />
         <Action.Push
           icon={Icon.RotateClockwise}

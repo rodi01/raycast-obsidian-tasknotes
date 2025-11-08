@@ -9,9 +9,11 @@ import {
   PopToRootType,
 } from "@raycast/api";
 import { upperFirst, startCase } from "lodash";
+import { formatDistanceToNow } from "date-fns";
 import { useForm, FormValidation } from "@raycast/utils";
 import { getApiUrl, API_ENDPOINTS, getFetchOptions } from "./utils/api";
 import { getPriorityIcon, getStatusIcon } from "./utils/helpers";
+import { displayDueDate, isFullDayTask } from "./utils/dateUtils";
 
 type Values = {
   taskTitle: string;
@@ -128,8 +130,15 @@ export default function Command() {
         const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks), getFetchOptions("POST", payload, AuthToken));
 
         if (res.ok) {
-          const text = title;
-          await showToast({ style: Toast.Style.Success, title: "Task created", message: text || undefined });
+          // Format success message with due date if present (same format as quick-add-task)
+          const dueDateString = values.due ? formatDateOrDateTime(values.due) : undefined;
+          const friendlyDate = dueDateString
+            ? isFullDayTask(dueDateString)
+              ? displayDueDate(dueDateString)
+              : formatDistanceToNow(new Date(dueDateString), { addSuffix: true })
+            : null;
+          const text = friendlyDate ? `${title} | ${friendlyDate}` : title;
+          await showToast({ style: Toast.Style.Success, title: `Task created: ${text}` });
 
           // Clear fields and reset to defaults (same pattern used in your reminders example)
           setValue("taskTitle", "");
@@ -168,14 +177,111 @@ export default function Command() {
           <ActionPanel.Section>
             {/* Create and New — keep window open, call handleSubmit directly */}
             <Action.SubmitForm title="Create and New" onSubmit={handleSubmit} />
-            {/* Create Task — close window and then call submit (pattern from your reminder example) */}
+            {/* Create Task — submit first, show toast, then close window */}
             <Action.SubmitForm
               title="Create Task"
               onSubmit={async (values) => {
-                // close first (same order used in the reminder example)
-                await closeMainWindow({ popToRootType: PopToRootType.Immediate });
-                // then run submit so background create still happens
-                await handleSubmit(values as Values);
+                const title = (values.taskTitle as string)?.trim();
+                if (!title) {
+                  await showToast({ style: Toast.Style.Failure, title: "Title required", message: "Please enter a title." });
+                  return;
+                }
+                if (title.length > 200) {
+                  await showToast({
+                    style: Toast.Style.Failure,
+                    title: "Title too long",
+                    message: "Title must be 200 characters or fewer.",
+                  });
+                  return;
+                }
+
+                const formatDateOrDateTime = (d?: Date | null) => {
+                  if (!d) return undefined;
+                  try {
+                    if (Form.DatePicker.isFullDay(d)) {
+                      const y = d.getFullYear();
+                      const m = String(d.getMonth() + 1).padStart(2, "0");
+                      const day = String(d.getDate()).padStart(2, "0");
+                      return `${y}-${m}-${day}`;
+                    }
+                  } catch (e) {
+                    if (d && d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0 && d.getMilliseconds() === 0) {
+                      const y = d.getFullYear();
+                      const m = String(d.getMonth() + 1).padStart(2, "0");
+                      const day = String(d.getDate()).padStart(2, "0");
+                      return `${y}-${m}-${day}`;
+                    }
+                  }
+                  return (d as Date).toISOString();
+                };
+
+                const payload: any = {
+                  title,
+                };
+
+                if (values.priority) payload.priority = values.priority;
+                if (values.status) payload.status = values.status;
+                if (values.due) payload.due = formatDateOrDateTime(values.due);
+                if (values.scheduled) payload.scheduled = formatDateOrDateTime(values.scheduled);
+
+                if (values.tags) {
+                  const parsed = (values.tags as unknown as string)
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  if (parsed.length) payload.tags = parsed;
+                }
+                if (values.projects) {
+                  const parsed = (values.projects as unknown as string)
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  if (parsed.length) payload.projects = parsed;
+                }
+                if (values.contexts) {
+                  const parsed = (values.contexts as unknown as string)
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  if (parsed.length) payload.contexts = parsed;
+                }
+                if (values.details) payload.details = values.details;
+                if (values.timeEstimate) {
+                  const n = parseInt(values.timeEstimate as string, 10);
+                  if (!Number.isNaN(n)) payload.timeEstimate = n;
+                }
+
+                try {
+                  const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks), getFetchOptions("POST", payload, AuthToken));
+
+                  if (res.ok) {
+                    // Format success message with due date if present (same format as quick-add-task)
+                    const dueDateString = values.due ? formatDateOrDateTime(values.due) : undefined;
+                    const friendlyDate = dueDateString
+                      ? isFullDayTask(dueDateString)
+                        ? displayDueDate(dueDateString)
+                        : formatDistanceToNow(new Date(dueDateString), { addSuffix: true })
+                      : null;
+                    const text = friendlyDate ? `${title} | ${friendlyDate}` : title;
+                    
+                    // Close window first, then show toast (like quick-add-task does)
+                    await closeMainWindow({ popToRootType: PopToRootType.Immediate });
+                    await showToast({ style: Toast.Style.Success, title: `Task created: ${text}` });
+                  } else {
+                    const errorText = await res.text();
+                    await showToast({
+                      style: Toast.Style.Failure,
+                      title: "Failed to create task",
+                      message: `${res.status} ${res.statusText}${errorText ? ` - ${errorText}` : ""}`,
+                    });
+                  }
+                } catch (error: any) {
+                  await showToast({
+                    style: Toast.Style.Failure,
+                    title: "Network error",
+                    message: error?.message ?? String(error),
+                  });
+                }
               }}
             />
           </ActionPanel.Section>

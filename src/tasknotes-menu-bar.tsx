@@ -230,9 +230,13 @@ export default function Command() {
         title="Next Week"
         icon={Icon.Clock}
         onAction={() => {
-          const nextWeek = new Date();
-          nextWeek.setDate(nextWeek.getDate() + 7);
-          updateTask(task.id, { due: nextWeek.toISOString() });
+          const today = new Date();
+          const dayOfWeek = today.getDay(); // 0 = Sunday, 1 = Monday, etc.
+          // Calculate days until next Monday
+          const daysUntilNextMonday = ((7 - dayOfWeek) % 7) + 1;
+          const nextMonday = new Date();
+          nextMonday.setDate(today.getDate() + daysUntilNextMonday);
+          updateTask(task.id, { due: nextMonday.toISOString() });
         }}
       />
       <MenuBarExtra.Item

@@ -38,7 +38,7 @@ export function isFullDay(date?: string) {
     ) {
       return true;
     }
-  } catch (e) {
+  } catch {
     // Invalid date, fall through to false
   }
 
@@ -49,6 +49,16 @@ export function getDateString(date: string) {
   return isFullDay(date) ? date : formatISO(date, { representation: "date" });
 }
 
+/** Parse date string to a Date. For date-only (YYYY-MM-DD) strings, use local calendar date to avoid UTC midnight shifting to previous day. */
+function parseToLocalDate(dateStr: string): Date {
+  if (isFullDay(dateStr)) {
+    const dateOnly = dateStr.slice(0, 10);
+    const [y, m, d] = dateOnly.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+  return new Date(dateStr);
+}
+
 export function getTodayInLocalTime() {
   return formatISO(new Date(), { representation: "date" });
 }
@@ -57,21 +67,24 @@ export function isOverdue(date?: string) {
   if (!date) {
     return undefined;
   }
-  return isBefore(date, isFullDay(date) ? getTodayInLocalTime() : new Date());
+  const taskDate = isFullDay(date) ? parseToLocalDate(date) : new Date(date);
+  const ref = isFullDay(date) ? parseToLocalDate(getTodayInLocalTime()) : new Date();
+  return isBefore(taskDate, ref);
 }
 
 export function isToday(date?: string) {
   if (!date) {
     return undefined;
   }
-  return isSameDay(date, isFullDay(date) ? getTodayInLocalTime() : new Date());
+  const taskDate = isFullDay(date) ? parseToLocalDate(date) : new Date(date);
+  const today = isFullDay(date) ? parseToLocalDate(getTodayInLocalTime()) : new Date();
+  return isSameDay(taskDate, today);
 }
 
 export function isTomorrow(date: string) {
-  const today = isFullDay(date) ? getTodayInLocalTime() : new Date();
-  console.log("Today:", today);
-
-  return isSameDay(date, addDays(today, 1));
+  const taskDate = isFullDay(date) ? parseToLocalDate(date) : new Date(date);
+  const today = isFullDay(date) ? parseToLocalDate(getTodayInLocalTime()) : new Date();
+  return isSameDay(taskDate, addDays(today, 1));
 }
 
 export function isThisWeek(date?: string) {
@@ -80,7 +93,7 @@ export function isThisWeek(date?: string) {
   // Don't include overdue, today and tomorrow in "this week"
   if (isOverdue(date) || isToday(date) || isTomorrow(date)) return false;
 
-  const taskDate = new Date(date);
+  const taskDate = parseToLocalDate(date);
   const today = new Date();
   const weekStart = startOfWeek(today, { weekStartsOn: 1 }); // Start week on Monday
   const weekEnd = endOfWeek(today, { weekStartsOn: 1 });

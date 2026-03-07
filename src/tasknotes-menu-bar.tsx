@@ -13,10 +13,9 @@ import {
 import { useEffect, useState } from "react";
 import { Task, ApiResponse } from "./models/types";
 import { getApiUrl, API_ENDPOINTS, getFetchOptions } from "./utils/api";
-import { isOverdue, isToday, isTomorrow, isThisWeek } from "./utils/dateUtils";
+import { getTodayInLocalTime, isOverdue, isToday, isTomorrow, isThisWeek } from "./utils/dateUtils";
 import { getPriorityIcon as getHelperPriorityIcon, getStatusIcon } from "./utils/helpers";
-import { format } from "date-fns";
-import { upperFirst } from "lodash";
+import { addDays, format } from "date-fns";
 
 interface Preferences {
   port: string;
@@ -37,27 +36,47 @@ export default function Command() {
     return () => clearInterval(interval);
   }, [port]);
 
-  const fetchTasks = async () => {
-    try {
-      setIsLoading(true);
-      const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks), getFetchOptions("GET", undefined, AuthToken));
+  const fetchAllTasks = async (): Promise<{ tasks: Task[]; vaultName?: string }> => {
+    const PAGE_LIMIT = 200;
+    let offset = 0;
+    let allTasks: Task[] = [];
+    let vaultName: string | undefined;
 
+    while (true) {
+      const res = await fetch(
+        getApiUrl(port, API_ENDPOINTS.tasks, { limit: PAGE_LIMIT, offset }),
+        getFetchOptions("GET", undefined, AuthToken),
+      );
       if (!res.ok) {
         throw new Error(`${res.status} ${res.statusText}`);
       }
-
       const response = (await res.json()) as ApiResponse;
       if (!response.success) {
         throw new Error(response.error?.message || "Operation failed");
       }
-
       if (!Array.isArray(response.data?.tasks)) {
         throw new Error("Invalid response format: tasks array not found");
       }
-
-      setTasks(response.data.tasks);
+      allTasks = allTasks.concat(response.data.tasks);
       if (response.data.vault?.name) {
-        setVaultNameFromAPI(response.data.vault.name);
+        vaultName = response.data.vault.name;
+      }
+      if (!response.data.pagination?.hasMore) {
+        break;
+      }
+      offset += response.data.pagination.limit;
+    }
+
+    return { tasks: allTasks, vaultName };
+  };
+
+  const fetchTasks = async () => {
+    try {
+      setIsLoading(true);
+      const { tasks, vaultName } = await fetchAllTasks();
+      setTasks(tasks);
+      if (vaultName) {
+        setVaultNameFromAPI(vaultName);
       }
       setLastFetch(new Date());
     } catch (err) {
@@ -205,16 +224,12 @@ export default function Command() {
       <MenuBarExtra.Item
         title="Today"
         icon={Icon.Clock}
-        onAction={() => updateTask(task.id, { due: new Date().toISOString() })}
+        onAction={() => updateTask(task.id, { due: getTodayInLocalTime() })}
       />
       <MenuBarExtra.Item
         title="Tomorrow"
         icon={Icon.Clock}
-        onAction={() => {
-          const tomorrow = new Date();
-          tomorrow.setDate(tomorrow.getDate() + 1);
-          updateTask(task.id, { due: tomorrow.toISOString() });
-        }}
+        onAction={() => updateTask(task.id, { due: format(addDays(new Date(), 1), "yyyy-MM-dd") })}
       />
       <MenuBarExtra.Item
         title="This Week-End"
@@ -223,7 +238,7 @@ export default function Command() {
           const weekend = new Date();
           const daysUntilSaturday = 6 - weekend.getDay();
           weekend.setDate(weekend.getDate() + daysUntilSaturday);
-          updateTask(task.id, { due: weekend.toISOString() });
+          updateTask(task.id, { due: format(weekend, "yyyy-MM-dd") });
         }}
       />
       <MenuBarExtra.Item
@@ -232,11 +247,9 @@ export default function Command() {
         onAction={() => {
           const today = new Date();
           const dayOfWeek = today.getDay(); // 0 = Sunday, 1 = Monday, etc.
-          // Calculate days until next Monday
-          const daysUntilNextMonday = ((7 - dayOfWeek) % 7) + 1;
-          const nextMonday = new Date();
-          nextMonday.setDate(today.getDate() + daysUntilNextMonday);
-          updateTask(task.id, { due: nextMonday.toISOString() });
+          const daysUntilNextMonday = dayOfWeek === 0 ? 1 : 8 - dayOfWeek;
+          const nextMonday = addDays(today, daysUntilNextMonday);
+          updateTask(task.id, { due: format(nextMonday, "yyyy-MM-dd") });
         }}
       />
       <MenuBarExtra.Item

@@ -19,27 +19,51 @@ export default function Command() {
   const [searchText, setSearchText] = useState("");
   const [vaultNameFromAPI, setVaultNameFromAPI] = useState<string>("");
 
+  async function fetchAllTasks(port: string, authToken?: string): Promise<{ tasks: Task[]; vaultName?: string }> {
+    const PAGE_LIMIT = 200;
+    let offset = 0;
+    let allTasks: Task[] = [];
+    let vaultName: string | undefined;
+
+    while (true) {
+      const res = await fetch(
+        getApiUrl(port, API_ENDPOINTS.tasks, { limit: PAGE_LIMIT, offset }),
+        getFetchOptions("GET", undefined, authToken),
+      );
+      if (!res.ok) {
+        throw new Error(`${res.status} ${res.statusText}`);
+      }
+      const response = (await res.json()) as ApiResponse;
+      if (!response.success) {
+        throw new Error(response.error?.message || "Operation failed");
+      }
+      if (!Array.isArray(response.data?.tasks)) {
+        throw new Error("Invalid response format: tasks array not found");
+      }
+      allTasks = allTasks.concat(response.data.tasks);
+      if (response.data.vault?.name) {
+        vaultName = response.data.vault.name;
+      }
+      if (!response.data.pagination?.hasMore) {
+        break;
+      }
+      offset += response.data.pagination.limit;
+    }
+
+    return { tasks: allTasks, vaultName };
+  }
+
   useEffect(() => {
     let mounted = true;
 
-    async function fetchTasks() {
+    async function loadTasks() {
       try {
         setIsLoading(true);
-        const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks), getFetchOptions("GET", undefined, AuthToken));
-        if (!res.ok) {
-          throw new Error(`${res.status} ${res.statusText}`);
-        }
-        const response = (await res.json()) as ApiResponse;
-        if (!response.success) {
-          throw new Error(response.error?.message || "Operation failed");
-        }
-        if (!Array.isArray(response.data?.tasks)) {
-          throw new Error("Invalid response format: tasks array not found");
-        }
+        const { tasks, vaultName } = await fetchAllTasks(port, AuthToken);
         if (mounted) {
-          setTasks(response.data.tasks);
-          if (response.data.vault?.name) {
-            setVaultNameFromAPI(response.data.vault.name);
+          setTasks(tasks);
+          if (vaultName) {
+            setVaultNameFromAPI(vaultName);
           }
         }
       } catch (err) {
@@ -59,7 +83,7 @@ export default function Command() {
       }
     }
 
-    fetchTasks();
+    loadTasks();
     return () => {
       mounted = false;
     };
@@ -135,21 +159,21 @@ export default function Command() {
           );
         }),
       ),
-      completed: filteredTasks.filter((task) => task.status === "done").slice(0, 5), // Show only last 5 completed tasks
+      completed: filteredTasks
+        .filter((task) => task.status === "done")
+        .sort((a, b) => {
+          const aDate = a.completedDate ?? a.dateModified;
+          const bDate = b.completedDate ?? b.dateModified;
+          return new Date(bDate).getTime() - new Date(aDate).getTime();
+        })
+        .slice(0, 5),
     };
   };
 
   const handleTaskUpdated = async () => {
     try {
-      const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks), getFetchOptions("GET", undefined, AuthToken));
-      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-
-      const response = (await res.json()) as ApiResponse;
-      if (!response.success) {
-        throw new Error(response.error?.message || "Operation failed");
-      }
-
-      setTasks(response.data.tasks);
+      const { tasks: nextTasks } = await fetchAllTasks(port, AuthToken);
+      setTasks(nextTasks);
     } catch (err) {
       const message = err instanceof Error ? err.message : "An error occurred";
       await showToast({

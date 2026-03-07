@@ -4,10 +4,9 @@
   "title": "Obsidian TaskNotes",
   "description": "Bring TaskNotes task management to Raycast with natural language parsing. Create, view, and manage your Obsidian tasks using everyday language—no complex syntax required.",
   "icon": "icon.png",
-  "author": "rodrigo_soares",
+  "author": "rodi01",
   "platforms": [
-    "macOS",
-    "Windows"
+    "macOS"
   ],
   "categories": [
     "Productivity"
@@ -85,7 +84,7 @@
     {
       "name": "tasknotes-create-task",
       "title": "Create Task",
-      "description": "Create a task on Obsedian using TaskNotes",
+      "description": "Create a task on Obsidian using TaskNotes",
       "mode": "view"
     },
     {

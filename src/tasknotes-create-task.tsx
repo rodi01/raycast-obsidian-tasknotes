@@ -79,7 +79,7 @@ export default function Command() {
             const day = String(d.getDate()).padStart(2, "0");
             return `${y}-${m}-${day}`;
           }
-        } catch (e) {
+        } catch {
           if (d && d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0 && d.getMilliseconds() === 0) {
             const y = d.getFullYear();
             const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -90,7 +90,7 @@ export default function Command() {
         return (d as Date).toISOString();
       };
 
-      const payload: any = {
+      const payload: Record<string, unknown> = {
         title,
       };
 
@@ -160,11 +160,11 @@ export default function Command() {
             message: `${res.status} ${res.statusText}${text ? ` - ${text}` : ""}`,
           });
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         await showToast({
           style: Toast.Style.Failure,
           title: "Network error",
-          message: error?.message ?? String(error),
+          message: error instanceof Error ? error.message : String(error),
         });
       }
     },
@@ -183,7 +183,11 @@ export default function Command() {
               onSubmit={async (values) => {
                 const title = (values.taskTitle as string)?.trim();
                 if (!title) {
-                  await showToast({ style: Toast.Style.Failure, title: "Title required", message: "Please enter a title." });
+                  await showToast({
+                    style: Toast.Style.Failure,
+                    title: "Title required",
+                    message: "Please enter a title.",
+                  });
                   return;
                 }
                 if (title.length > 200) {
@@ -204,8 +208,14 @@ export default function Command() {
                       const day = String(d.getDate()).padStart(2, "0");
                       return `${y}-${m}-${day}`;
                     }
-                  } catch (e) {
-                    if (d && d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0 && d.getMilliseconds() === 0) {
+                  } catch {
+                    if (
+                      d &&
+                      d.getHours() === 0 &&
+                      d.getMinutes() === 0 &&
+                      d.getSeconds() === 0 &&
+                      d.getMilliseconds() === 0
+                    ) {
                       const y = d.getFullYear();
                       const m = String(d.getMonth() + 1).padStart(2, "0");
                       const day = String(d.getDate()).padStart(2, "0");
@@ -215,7 +225,7 @@ export default function Command() {
                   return (d as Date).toISOString();
                 };
 
-                const payload: any = {
+                const payload: Record<string, unknown> = {
                   title,
                 };
 
@@ -252,7 +262,10 @@ export default function Command() {
                 }
 
                 try {
-                  const res = await fetch(getApiUrl(port, API_ENDPOINTS.tasks), getFetchOptions("POST", payload, AuthToken));
+                  const res = await fetch(
+                    getApiUrl(port, API_ENDPOINTS.tasks),
+                    getFetchOptions("POST", payload, AuthToken),
+                  );
 
                   if (res.ok) {
                     // Format success message with due date if present (same format as quick-add-task)
@@ -263,7 +276,7 @@ export default function Command() {
                         : formatDistanceToNow(new Date(dueDateString), { addSuffix: true })
                       : null;
                     const text = friendlyDate ? `${title} | ${friendlyDate}` : title;
-                    
+
                     // Close window first, then show toast (like quick-add-task does)
                     await closeMainWindow({ popToRootType: PopToRootType.Immediate });
                     await showToast({ style: Toast.Style.Success, title: `Task created: ${text}` });
@@ -275,11 +288,11 @@ export default function Command() {
                       message: `${res.status} ${res.statusText}${errorText ? ` - ${errorText}` : ""}`,
                     });
                   }
-                } catch (error: any) {
+                } catch (error: unknown) {
                   await showToast({
                     style: Toast.Style.Failure,
                     title: "Network error",
-                    message: error?.message ?? String(error),
+                    message: error instanceof Error ? error.message : String(error),
                   });
                 }
               }}

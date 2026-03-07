@@ -1,4 +1,5 @@
-import { ActionPanel, Action, Icon, Color, showToast, Toast, getPreferenceValues, Form, Alert, confirmAlert } from "@raycast/api";
+import { ActionPanel, Action, Icon, showToast, Toast, getPreferenceValues, Form, confirmAlert } from "@raycast/api";
+import { format } from "date-fns";
 import { Task } from "../models/types";
 import TaskForm from "./TaskForm";
 import TagsForm from "./TagsForm";
@@ -19,7 +20,7 @@ interface Preferences {
 
 export function TaskActions({ task, onTaskUpdated, vaultNameFromAPI }: TaskActionsProps) {
   const { port, AuthToken } = getPreferenceValues<Preferences>();
-  const [isLoading, setIsLoading] = useState(false);
+  const [, setIsLoading] = useState(false);
   const effectiveVaultName = vaultNameFromAPI || "";
 
   const updateTask = async (updates: Partial<Task>) => {
@@ -160,12 +161,12 @@ export function TaskActions({ task, onTaskUpdated, vaultNameFromAPI }: TaskActio
               submitLabel="Save Changes"
               popOnSuccess={true}
               onSubmit={async (values) => {
-                const updates: Record<string, any> = {};
+                const updates: Record<string, unknown> = {};
                 if (values.taskTitle !== task.title) updates.title = values.taskTitle;
                 if (values.priority !== task.priority) updates.priority = values.priority as Task["priority"];
                 if (values.status !== task.status) updates.status = values.status as Task["status"];
-                if (values.due) updates.due = values.due.toISOString();
-                if (values.scheduled) updates.scheduled = values.scheduled.toISOString();
+                if (values.due) updates.due = format(values.due as Date, "yyyy-MM-dd");
+                if (values.scheduled) updates.scheduled = format(values.scheduled as Date, "yyyy-MM-dd");
                 if (values.tags)
                   updates.tags = (values.tags as string)
                     .split(",")
@@ -195,7 +196,7 @@ export function TaskActions({ task, onTaskUpdated, vaultNameFromAPI }: TaskActio
           title="Set Due Date"
           icon={Icon.Calendar}
           shortcut={{ modifiers: ["cmd"], key: "d" }}
-          onChange={async (date) => await updateTask({ due: date?.toISOString() })}
+          onChange={async (date) => await updateTask({ due: date ? format(date, "yyyy-MM-dd") : undefined })}
         />
         <Action.Push
           icon={Icon.Tag}

@@ -1,5 +1,5 @@
 import { showToast, Toast, LaunchProps, getPreferenceValues, closeMainWindow } from "@raycast/api";
-import { format, formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 import { getApiUrl, API_ENDPOINTS, getFetchOptions } from "./utils/api";
 import { displayDueDate, isFullDayTask } from "./utils/dateUtils";
 
@@ -95,7 +95,11 @@ export default async function Command(props: LaunchProps) {
         message: `${res.status} ${res.statusText}${text ? ` - ${text}` : ""}`,
       });
     }
-  } catch (error: any) {
-    await showToast({ style: Toast.Style.Failure, title: "Network error", message: error?.message ?? String(error) });
+  } catch (error: unknown) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Network error",
+      message: error instanceof Error ? error.message : String(error),
+    });
   }
 }

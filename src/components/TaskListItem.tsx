@@ -1,10 +1,9 @@
 import { List, Icon, Color } from "@raycast/api";
-import { startCase } from "lodash";
 import { Task } from "../models/types";
 import { format, formatDistanceToNow } from "date-fns";
 import { TaskActions } from "./TaskActions";
 
-import { displayDueDate, isFullDay, isOverdue, isToday, isFullDayTask } from "../utils/dateUtils";
+import { displayDueDate, isOverdue, isFullDayTask } from "../utils/dateUtils";
 import { getPriorityIcon, getStatusIcon } from "../utils/helpers";
 
 interface TaskListItemProps {

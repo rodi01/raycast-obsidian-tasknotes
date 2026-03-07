@@ -1,7 +1,6 @@
 import React from "react";
-import { Form, ActionPanel, Action, showToast, Toast, getPreferenceValues, useNavigation } from "@raycast/api";
+import { Form, ActionPanel, Action, showToast, Toast, useNavigation } from "@raycast/api";
 import { useForm, FormValidation } from "@raycast/utils";
-import { getApiUrl, API_ENDPOINTS } from "../utils/api";
 
 export type TaskFormValues = {
   taskTitle: string;
@@ -31,11 +30,9 @@ export default function TaskForm({
   onSuccess,
   popOnSuccess = false,
 }: TaskFormProps) {
-  const preferences = getPreferenceValues<{ port: string }>();
-  const port = preferences.port || "8080";
   const { pop } = useNavigation();
 
-  const { itemProps, handleSubmit, values } = useForm<TaskFormValues>({
+  const { itemProps, handleSubmit } = useForm<TaskFormValues>({
     initialValues: {
       taskTitle: initialValues.taskTitle ?? "",
       priority: initialValues.priority ?? "normal",
@@ -60,16 +57,16 @@ export default function TaskForm({
         if (popOnSuccess) {
           try {
             pop();
-          } catch (e) {
+          } catch {
             /* ignore if navigation not available */
           }
         }
         return result;
-      } catch (error: any) {
+      } catch (error: unknown) {
         await showToast({
           style: Toast.Style.Failure,
           title: "Failed to save",
-          message: error?.message ?? String(error),
+          message: error instanceof Error ? error.message : String(error),
         });
         throw error;
       }

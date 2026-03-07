@@ -36,4 +36,3 @@ export default function TagsForm({ task, onUpdate, onSuccess }: TagsFormProps) {
     </Form>
   );
 }
-

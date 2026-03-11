@@ -3,7 +3,7 @@ import { Task } from "../models/types";
 import { format, formatDistanceToNow } from "date-fns";
 import { TaskActions } from "./TaskActions";
 
-import { displayDueDate, isOverdue, isFullDayTask } from "../utils/dateUtils";
+import { displayDueDate, isOverdue, isFullDayTask, getEffectiveDate } from "../utils/dateUtils";
 import { getPriorityIcon, getStatusIcon } from "../utils/helpers";
 
 interface TaskListItemProps {
@@ -16,7 +16,8 @@ export function TaskListItem({ task, onTaskUpdated, vaultNameFromAPI }: TaskList
   const isCompleted = task.status === "done";
   const keywords = [task.title];
   const accessories: List.Item.Accessory[] = [];
-  const overdue = task.due ? isOverdue(task.due) : false;
+  const effectiveDate = getEffectiveDate(task.due, task.scheduled);
+  const overdue = effectiveDate ? isOverdue(effectiveDate) : false;
 
   // Build subtitle with formatted tags and contexts separated by pipe
   const subtitleParts: string[] = [];
@@ -48,22 +49,22 @@ export function TaskListItem({ task, onTaskUpdated, vaultNameFromAPI }: TaskList
     keywords.push(...task.contexts);
   }
 
-  if (task.due) {
-    const { due } = task;
-    const shouldShowFriendlyDate = isFullDayTask(task.due);
+  if (effectiveDate) {
+    const label = task.due ? "Due" : "Scheduled";
+    const shouldShowFriendlyDate = isFullDayTask(effectiveDate);
 
     accessories.push({
       icon: { source: Icon.Calendar, tintColor: !isCompleted && overdue ? Color.Red : undefined },
       text: {
-        value: shouldShowFriendlyDate ? displayDueDate(task.due) : formatDistanceToNow(task.due, { addSuffix: true }),
+        value: shouldShowFriendlyDate ? displayDueDate(effectiveDate) : formatDistanceToNow(effectiveDate, { addSuffix: true }),
         color: !isCompleted && overdue ? Color.Red : undefined,
       },
-      tooltip: `Due date: ${
-        shouldShowFriendlyDate ? displayDueDate(task.due) : format(task.due, "EEEE dd MMMM yyyy 'at' HH:mm")
+      tooltip: `${label}: ${
+        shouldShowFriendlyDate ? displayDueDate(effectiveDate) : format(effectiveDate, "EEEE dd MMMM yyyy 'at' HH:mm")
       }`,
     });
 
-    keywords.push(format(due, "dd"), format(due, "MMMM"));
+    keywords.push(format(effectiveDate, "dd"), format(effectiveDate, "MMMM"));
   }
 
   return (

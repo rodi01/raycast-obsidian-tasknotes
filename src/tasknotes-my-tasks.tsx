@@ -4,7 +4,7 @@ import { Task, ApiResponse } from "./models/types";
 import { TaskListItem } from "./components/TaskListItem";
 import { getApiUrl, API_ENDPOINTS, getFetchOptions } from "./utils/api";
 import { isBefore } from "date-fns";
-import { isOverdue, isToday, isTomorrow, getTodayInLocalTime, isThisWeek } from "./utils/dateUtils";
+import { isOverdue, isToday, isTomorrow, getTodayInLocalTime, isThisWeek, getEffectiveDate } from "./utils/dateUtils";
 
 interface Preferences {
   port: string;
@@ -103,14 +103,22 @@ export default function Command() {
     );
   };
 
-  // Group tasks by status and due date
+  // Group tasks by status and due/scheduled date (priority: due, then scheduled)
   const groupTasks = (tasks: Task[]) => {
-    const sortByDueDate = (taskList: Task[]) => {
+    const sortByEffectiveDate = (taskList: Task[]) => {
       return taskList.sort((a, b) => {
-        if (!a.due && !b.due) return 0;
-        if (!a.due) return 1; // Tasks without due date go to end
-        if (!b.due) return -1;
-        return new Date(a.due).getTime() - new Date(b.due).getTime();
+        const aEff = getEffectiveDate(a.due, a.scheduled);
+        const bEff = getEffectiveDate(b.due, b.scheduled);
+        if (!aEff && !bEff) return 0;
+        if (!aEff) return 1; // Tasks without date go to end
+        if (!bEff) return -1;
+        const timeA = new Date(aEff).getTime();
+        const timeB = new Date(bEff).getTime();
+        if (timeA !== timeB) return timeA - timeB;
+        // Same date: due takes priority over scheduled-only
+        if (a.due && !b.due) return -1;
+        if (!a.due && b.due) return 1;
+        return 0;
       });
     };
 
@@ -118,44 +126,49 @@ export default function Command() {
     const filteredTasks = filterTasks(tasks, searchText);
 
     return {
-      overdue: sortByDueDate(
+      overdue: sortByEffectiveDate(
         filteredTasks.filter((task) => {
           if (task.status === "done") return false;
-          if (!task.due) return false;
-          return isOverdue(task.due);
+          const eff = getEffectiveDate(task.due, task.scheduled);
+          if (!eff) return false;
+          return isOverdue(eff);
         }),
       ),
-      today: sortByDueDate(
+      today: sortByEffectiveDate(
         filteredTasks.filter((task) => {
           if (task.status === "done") return false;
-          if (!task.due) return false;
-          return isToday(task.due) && !isOverdue(task.due);
+          const eff = getEffectiveDate(task.due, task.scheduled);
+          if (!eff) return false;
+          return isToday(eff) && !isOverdue(eff);
         }),
       ),
-      tomorrow: sortByDueDate(
+      tomorrow: sortByEffectiveDate(
         filteredTasks.filter((task) => {
           if (task.status === "done") return false;
-          if (!task.due) return false;
-          return isTomorrow(task.due);
+          const eff = getEffectiveDate(task.due, task.scheduled);
+          if (!eff) return false;
+          return isTomorrow(eff);
         }),
       ),
-      thisWeek: sortByDueDate(
+      thisWeek: sortByEffectiveDate(
         filteredTasks.filter((task) => {
           if (task.status === "done") return false;
-          if (!task.due) return false;
-          return isThisWeek(task.due);
+          const eff = getEffectiveDate(task.due, task.scheduled);
+          if (!eff) return false;
+          return isThisWeek(eff);
         }),
       ),
-      remaining: sortByDueDate(
+      remaining: sortByEffectiveDate(
         filteredTasks.filter((task) => {
           if (task.status === "done") return false;
-          if (!task.due) return true;
+          const eff = getEffectiveDate(task.due, task.scheduled);
+          if (!eff) return true; // no due/scheduled → remaining
           return (
-            !isToday(task.due) &&
-            !isTomorrow(task.due) &&
-            !isThisWeek(task.due) &&
-            !isOverdue(task.due) &&
-            isBefore(getTodayInLocalTime(), task.due)
+            !isToday(eff) &&
+            !isTomorrow(eff) &&
+            !isThisWeek(eff) &&
+            !isOverdue(eff) &&
+            isBefore(getTodayInLocalTime(), eff)
           );
         }),
       ),

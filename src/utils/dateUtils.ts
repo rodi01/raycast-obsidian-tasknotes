@@ -63,6 +63,19 @@ export function getTodayInLocalTime() {
   return formatISO(new Date(), { representation: "date" });
 }
 
+/**
+ * Date used for grouping/sorting. When both due and scheduled exist, returns the
+ * earlier one so the task appears when the first date is relevant. Once that
+ * date passes (e.g. scheduled was "tomorrow"), the task moves to Overdue.
+ */
+export function getEffectiveDate(due?: string, scheduled?: string): string | undefined {
+  if (!due) return scheduled;
+  if (!scheduled) return due;
+  const d1 = isFullDay(due) ? parseToLocalDate(due) : new Date(due);
+  const d2 = isFullDay(scheduled) ? parseToLocalDate(scheduled) : new Date(scheduled);
+  return d1.getTime() <= d2.getTime() ? due : scheduled;
+}
+
 export function isOverdue(date?: string) {
   if (!date) {
     return undefined;

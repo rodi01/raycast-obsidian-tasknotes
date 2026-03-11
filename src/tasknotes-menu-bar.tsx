@@ -13,7 +13,7 @@ import {
 import { useEffect, useState } from "react";
 import { Task, ApiResponse } from "./models/types";
 import { getApiUrl, API_ENDPOINTS, getFetchOptions } from "./utils/api";
-import { getTodayInLocalTime, isOverdue, isToday, isTomorrow, isThisWeek } from "./utils/dateUtils";
+import { getTodayInLocalTime, isOverdue, isToday, isTomorrow, isThisWeek, getEffectiveDate } from "./utils/dateUtils";
 import { getPriorityIcon as getHelperPriorityIcon, getStatusIcon } from "./utils/helpers";
 import { addDays, format } from "date-fns";
 
@@ -164,16 +164,28 @@ export default function Command() {
     }
   };
 
-  // Group tasks by due date
+  // Group tasks by due/scheduled date (priority: due, then scheduled)
   const groupTasks = (tasks: Task[]) => {
     const openTasks = tasks.filter((task) => task.status !== "done");
 
     return {
-      overdue: openTasks.filter((task) => task.due && isOverdue(task.due)),
-      today: openTasks.filter((task) => task.due && isToday(task.due) && !isOverdue(task.due)),
-      tomorrow: openTasks.filter((task) => task.due && isTomorrow(task.due)),
-      thisWeek: openTasks.filter((task) => task.due && isThisWeek(task.due)),
-      noDueDate: openTasks.filter((task) => !task.due),
+      overdue: openTasks.filter((task) => {
+        const eff = getEffectiveDate(task.due, task.scheduled);
+        return eff && isOverdue(eff);
+      }),
+      today: openTasks.filter((task) => {
+        const eff = getEffectiveDate(task.due, task.scheduled);
+        return eff && isToday(eff) && !isOverdue(eff);
+      }),
+      tomorrow: openTasks.filter((task) => {
+        const eff = getEffectiveDate(task.due, task.scheduled);
+        return eff && isTomorrow(eff);
+      }),
+      thisWeek: openTasks.filter((task) => {
+        const eff = getEffectiveDate(task.due, task.scheduled);
+        return eff && isThisWeek(eff);
+      }),
+      noDueDate: openTasks.filter((task) => !getEffectiveDate(task.due, task.scheduled)),
     };
   };
 
